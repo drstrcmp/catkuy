@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Search, BookOpen, ArrowLeft, ArrowRight, Menu, Globe, AlertCircle, 
   Cat, PawPrint, ChevronLeft, ChevronRight, Heart, History, PlayCircle, 
-  RefreshCw, ImageOff, ExternalLink, List, SortAsc
+  RefreshCw, ImageOff, ExternalLink, List, SortAsc, Home, Library, Compass, Zap
 } from 'lucide-react';
 
 /**
@@ -36,48 +36,64 @@ const MOCK_PAGES = [
   'https://via.placeholder.com/800x1200/1a1a1a/ffffff?text=Gambar+Gagal+Dimuat+3',
 ];
 
-// --- KOMPONEN UI ---
+// --- KOMPONEN IKLAN (ADSTERRA & PARTNERS) ---
+const AdSpace = ({ type, size }) => {
+  const adContainerRef = useRef(null);
 
-const AdSpace = ({ network, type, size }) => {
-  const adContainerRef = React.useRef(null);
-
-  React.useEffect(() => {
-    // HANYA CONTOH: Ganti URL di bawah dengan URL Script dari Adsterra Anda
-    // Biasanya script Adsterra terlihat seperti: atOptions = { ... };
+  useEffect(() => {
+    if (!adContainerRef.current) return;
     
-    if (adContainerRef.current && network === 'Adsterra') {
-        // Bersihkan iklan sebelumnya agar tidak double
-        adContainerRef.current.innerHTML = ''; 
+    // Bersihkan container sebelum render ulang
+    adContainerRef.current.innerHTML = ''; 
 
-        const script = document.createElement('script');
-        script.src = '//pl12345678.highcpmgate.com/aa/bb/cc/aabbcc.js'; // <-- LINK DARI ADSTERRA
-        script.async = true;
-        
-        // Konfigurasi Adsterra (jika ada)
+    if (size === 'banner') {
+        // --- 3. LEADERBOARD 728x90 ---
         const configScript = document.createElement('script');
         configScript.type = 'text/javascript';
         configScript.innerHTML = `
             atOptions = {
-                'key' : 'YOUR_KEY_HERE',
+                'key' : '7dfb903a393b40b7cb12945765eabcce',
                 'format' : 'iframe',
                 'height' : 90,
                 'width' : 728,
                 'params' : {}
             };
         `;
+        const script = document.createElement('script');
+        script.type = 'text/javascript';
+        script.src = '//www.highperformanceformat.com/7dfb903a393b40b7cb12945765eabcce/invoke.js';
         
         adContainerRef.current.appendChild(configScript);
         adContainerRef.current.appendChild(script);
+
+    } else if (type === 'native') {
+        // --- 2. NATIVE BANNER ---
+        // Membuat div container spesifik yang diminta script
+        const nativeContainer = document.createElement('div');
+        nativeContainer.id = "container-b552a99866fc5bc73b733a6aa6fc8ded";
+        adContainerRef.current.appendChild(nativeContainer);
+
+        const script = document.createElement('script');
+        script.async = true;
+        script.setAttribute('data-cfasync', 'false');
+        script.src = '//pl28389449.effectivegatecpm.com/b552a99866fc5bc73b733a6aa6fc8ded/invoke.js';
+        
+        adContainerRef.current.appendChild(script);
     }
-  }, [network]);
+  }, [type, size]);
 
   return (
     <div 
       ref={adContainerRef} 
-      className={`my-6 w-full flex justify-center items-center bg-[#161616] overflow-hidden ${size === 'banner' ? 'h-24' : 'h-64'}`}
+      className={`my-6 w-full flex justify-center items-center bg-[#161616] border-2 border-dashed border-[#333] rounded-2xl overflow-hidden relative group hover:border-yellow-500/30 transition-colors ${size === 'banner' ? 'h-28' : 'min-h-[250px] h-auto'}`}
     >
-      {/* Placeholder jika iklan belum loading */}
-      <span className="text-gray-600 text-xs">Loading Iklan...</span>
+      {/* Placeholder Visual jika iklan belum muncul */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center opacity-30 group-hover:opacity-50 pointer-events-none -z-10">
+          <Zap size={32} className="mb-2 text-yellow-500 animate-pulse" />
+          <p className="text-gray-500 text-xs text-center px-4 font-mono">
+              Memuat Iklan...
+          </p>
+      </div>
     </div>
   );
 };
@@ -107,8 +123,6 @@ const Pagination = ({ currentPage, onPageChange }) => {
 
 // --- KOMPONEN GAMBAR SUPER PINTAR (5 LAYER PROXY) ---
 const ProxyImage = ({ src, alt }) => {
-    // Kita gunakan WSrv sebagai utama karena paling stabil di Indo
-    // Parameter 'n' random untuk bypass cache browser
     const strategies = [
         (url) => `https://wsrv.nl/?url=${encodeURIComponent(url)}&output=webp&q=80&n=${Math.random()}`, 
         (url) => `https://images1-focus-opensocial.googleusercontent.com/gadgets/proxy?container=focus&refresh=2592000&url=${encodeURIComponent(url)}`,
@@ -123,19 +137,11 @@ const ProxyImage = ({ src, alt }) => {
     const [retryCount, setRetryCount] = useState(0);
 
     useEffect(() => {
-        // --- PASANG POPADS DISINI ---
-      const script = document.createElement('script');
-      script.src = '//pop.dojo.cc/1234.js'; // <-- Ganti dengan Link PopAds Anda
-      script.async = true;
-      document.body.appendChild(script);
-
-      // Cleanup saat komponen di-unmount (opsional)
-      return () => {
-          if(document.body.contains(script)) {
-              document.body.removeChild(script);
-          }
-      };
-  }, []);
+        setCurrentStrategyIndex(0);
+        setImgSrc(strategies[0](src));
+        setHasError(false);
+        setRetryCount(0);
+    }, [src]);
 
     const handleError = () => {
         const nextIndex = currentStrategyIndex + 1;
@@ -204,12 +210,31 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState([]); 
   const [history, setHistory] = useState({}); 
 
-  // Load LocalStorage
+  // --- INTEGRASI IKLAN GLOBAL (SOCIAL BAR & POPUNDER) ---
   useEffect(() => {
+      // Load LocalStorage
       const savedBookmarks = JSON.parse(localStorage.getItem('catkuy_bookmarks') || '[]');
       const savedHistory = JSON.parse(localStorage.getItem('catkuy_history') || '{}');
       setBookmarks(savedBookmarks);
       setHistory(savedHistory);
+
+      // --- 1. PASANG SOCIAL BAR ---
+      const socialBarScript = document.createElement('script');
+      socialBarScript.src = '//pl28389447.effectivegatecpm.com/5d/77/12/5d771284761234a25dbe5a311f6ed0a9.js';
+      socialBarScript.async = true;
+      document.body.appendChild(socialBarScript);
+
+      // --- 4. PASANG POPUNDER ---
+      const popunderScript = document.createElement('script');
+      popunderScript.src = '//pl28388818.effectivegatecpm.com/14/6c/42/146c427c6088beb9f9645f841587fca6.js';
+      popunderScript.async = true;
+      document.body.appendChild(popunderScript);
+
+      // Cleanup
+      return () => {
+          if(document.body.contains(socialBarScript)) document.body.removeChild(socialBarScript);
+          if(document.body.contains(popunderScript)) document.body.removeChild(popunderScript);
+      };
   }, []);
 
   // --- API HELPER (Fetch Data) ---
@@ -321,7 +346,7 @@ export default function App() {
     }
   }, [bookmarks]);
 
-  // 2. Fetch Chapters (Auto Loop & Smart Sorting)
+  // 2. Fetch Chapters
   const fetchChapters = async (mangaId) => {
     setLoading(true);
     if (mangaId.startsWith('mock-')) {
@@ -464,7 +489,9 @@ export default function App() {
       </nav>
 
       <main className="container mx-auto px-4 max-w-6xl mt-8">
+        {/* IKLAN BANNER ATAS (LEADERBOARD) */}
         <AdSpace network="Adsterra" type="banner" size="banner" />
+        
         {error && <div className="bg-red-900/20 border border-red-900/50 text-red-400 p-4 rounded-xl flex items-center justify-center gap-3 mb-8 text-sm animate-fade-in shadow-lg shadow-red-900/10"><AlertCircle size={20} /> <span className="font-medium">{error}</span></div>}
 
         {(view === 'home' || view === 'search') && (
@@ -522,6 +549,9 @@ export default function App() {
                   )}
               </>
             )}
+            
+            {/* IKLAN NATIVE BANNER DI BAGIAN BAWAH HOME */}
+            {!loading && <AdSpace type="native" size="rect" />}
           </div>
         )}
 
@@ -553,6 +583,7 @@ export default function App() {
                     </div>
 
                     <p className="text-gray-300 text-sm leading-relaxed mb-8 line-clamp-6 md:line-clamp-none font-light">{selectedManga.description}</p>
+                    {/* IKLAN BANNER LEADERBOARD DI DETAIL */}
                     <AdSpace network="Adsterra" type="banner" size="banner" />
                  </div>
               </div>
