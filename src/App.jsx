@@ -210,13 +210,20 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState([]); 
   const [history, setHistory] = useState({}); 
 
-  // --- INTEGRASI IKLAN GLOBAL (SOCIAL BAR & POPUNDER) ---
+  // --- INTEGRASI GLOBAL (GOOGLE, IKLAN, DLL) ---
   useEffect(() => {
       // Load LocalStorage
       const savedBookmarks = JSON.parse(localStorage.getItem('catkuy_bookmarks') || '[]');
       const savedHistory = JSON.parse(localStorage.getItem('catkuy_history') || '{}');
       setBookmarks(savedBookmarks);
       setHistory(savedHistory);
+
+      // --- 0. GOOGLE SITE VERIFICATION ---
+      // Menyuntikkan meta tag ke dalam <head>
+      const meta = document.createElement('meta');
+      meta.name = "google-site-verification";
+      meta.content = "CpmEco7qhJ4DQwH-O9SCVn9OeVq20wAThf9DU4L-zRk";
+      document.head.appendChild(meta);
 
       // --- 1. PASANG SOCIAL BAR ---
       const socialBarScript = document.createElement('script');
@@ -234,6 +241,8 @@ export default function App() {
       return () => {
           if(document.body.contains(socialBarScript)) document.body.removeChild(socialBarScript);
           if(document.body.contains(popunderScript)) document.body.removeChild(popunderScript);
+          // Opsional: Hapus meta tag saat unmount jika perlu, tapi untuk verifikasi biarkan saja
+          if(document.head.contains(meta)) document.head.removeChild(meta);
       };
   }, []);
 
